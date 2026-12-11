@@ -1,0 +1,26 @@
+.git
+.gitignore
+frontend
+docs
+*.ps1
+*.sh
+README.md
+
+# Python artifacts & local virtualenvs
+backend/.venv
+backend/**/__pycache__
+backend/**/*.pyc
+backend/.pytest_cache
+backend/tests
+backend/samples
+
+# Local scan data & env files
+backend/data/analyses/*
+!backend/data/analyses/.gitkeep
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
+

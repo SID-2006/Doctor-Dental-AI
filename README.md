@@ -186,9 +186,13 @@ Dr.dental/
 │   └── data/analyses/          # Local storage for scan images and generated reports
 ├── frontend/
 │   ├── package.json
+│   ├── vercel.json               # Vercel SPA rewrite configuration
+│   ├── .env.example              # Frontend environment configuration
 │   ├── vite.config.ts
 │   ├── tsconfig.json
 │   ├── index.html
+│   ├── public/
+│   │   └── _redirects            # Netlify / Cloudflare Pages SPA rewrite
 │   └── src/
 │       ├── main.tsx
 │       ├── App.tsx
@@ -212,10 +216,12 @@ Dr.dental/
 │           └── NotFoundPage.tsx
 ├── docs/
 │   └── images/                 # Multi-class disease detection, pathology callouts & visual overlays
-├── start_backend.ps1           # Windows PowerShell backend start script
-├── start_frontend.ps1          # Windows PowerShell frontend start script
-├── start_backend.sh            # macOS/Linux backend start script
-├── start_frontend.sh           # macOS/Linux frontend start script
+├── Dockerfile                    # CPU-only PyTorch backend container image
+├── .dockerignore
+├── start_backend.ps1             # Windows PowerShell backend start script
+├── start_frontend.ps1            # Windows PowerShell frontend start script
+├── start_backend.sh              # macOS/Linux backend start script
+├── start_frontend.sh             # macOS/Linux frontend start script
 ├── .gitignore
 └── README.md
 ```
@@ -324,7 +330,36 @@ cd frontend && npm run build
 
 ---
 
-## 7. Medical Prototype Notice & Clinical Limitations
+## 7. Cloud Deployment (Split Hosting)
+
+Doctor Dental supports split hosting with the React frontend on a static CDN and the FastAPI + YOLO11m backend on a Python/container host:
+
+### Frontend (Vercel / Netlify / Cloudflare Pages)
+1. Set the project **Root Directory** to `frontend`.
+2. **Build Command**: `npm run build` → **Output Directory**: `dist`.
+3. Set environment variable `VITE_API_BASE_URL` to your deployed backend URL (no trailing slash).
+4. Client-side SPA routing is preconfigured via `frontend/vercel.json` (Vercel) and `frontend/public/_redirects` (Netlify / Cloudflare Pages).
+
+### Backend Option A: Hugging Face Spaces (Free Tier — Gradio + ZeroGPU)
+- **Hosted API**: `https://sid31012006-dental-ai-api.hf.space` ([Space](https://huggingface.co/spaces/SID31012006/dental-ai-api))
+- Because Hugging Face Spaces requires Git LFS for binary files >10 MB (`enumeration.pt` and `disease.pt` are ~38.6 MB each) and uses Space-specific root files (`README.md` YAML metadata, `app.py`, `requirements.txt`, `packages.txt`), the Space is pushed from a separate staging clone rather than directly from this GitHub repo:
+  1. Create a **Public** Space with **Gradio (Blank)** and **ZeroGPU** hardware.
+  2. Clone the Space locally with `git lfs install && git lfs track "*.pt"` and copy `backend/` (excluding `.venv`, `tests`, `samples`, `data`, and caches).
+  3. Add a root `app.py` that disables Gradio SSR (`GRADIO_SSR_MODE="False"`, `ssr_mode=False`), includes a `@spaces.GPU` stub for ZeroGPU startup validation, forces `model_service.device = "cpu"`, and mounts Gradio onto the FastAPI app via `gr.mount_gradio_app(...)` on port `7860`.
+  4. In Space **Settings → Variables**, set `CORS_ORIGINS` to your deployed frontend URL (comma-separated if multiple).
+- *Note*: Free Spaces sleep after 48 hours of inactivity, and storage under `backend/data/analyses` is ephemeral unless backed by persistent storage.
+
+### Backend Option B: Docker Container (Railway / Render / Fly.io / VPS)
+1. Build from the repository root using `Dockerfile` (uses `python:3.12-slim`, CPU-only PyTorch wheels, `opencv-python-headless`, and non-root UID `1000`; recommends **2 GB+ RAM**).
+2. Configure environment variables:
+   - `CORS_ORIGINS`: comma-separated allowed frontend origins
+   - `STORAGE_DIR`: path to a mounted persistent volume for scan images and PDF reports
+   - `PORT`: container listening port (defaults to `7860` if unset)
+3. Point the platform health check to `/api/health`.
+
+---
+
+## 8. Medical Prototype Notice & Clinical Limitations
 
 1. **Intended Use**: Doctor Dental is an assistive decision-support prototype built for educational, research, and chairside evaluation assistance.
 2. **2D Radiographic Limitations**: Alignment, crowding, spacing, and rotation analyses are 2D geometric approximations based on panoramic radiograph projections. They do not replace 3D digital study models, cephalometric tracings, or intraoral physical examination.

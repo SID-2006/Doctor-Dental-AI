@@ -3,7 +3,9 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
-    PORT=8005
+    HOME=/home/user \
+    YOLO_CONFIG_DIR=/tmp/Ultralytics \
+    PORT=7860
 
 WORKDIR /app
 
@@ -25,9 +27,14 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY backend /app/backend
 
-RUN mkdir -p /app/backend/data/analyses
+# Hugging Face Spaces runs Docker containers as non-root UID 1000
+RUN useradd -m -u 1000 user && \
+    mkdir -p /app/backend/data/analyses /tmp/Ultralytics && \
+    chown -R user:user /app/backend/data /tmp/Ultralytics
 
-EXPOSE 8005
+USER user
 
-CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8005} --workers 1"]
+EXPOSE 7860
+
+CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-7860} --workers 1"]
 

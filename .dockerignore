@@ -2,6 +2,7 @@
 .gitignore
 frontend
 docs
+Ultralytics
 *.ps1
 *.sh
 README.md
